@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  yaml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Theme YAML is valid
+        run: |
+          python3 - <<'PY'
+          import pathlib, yaml
+          text = pathlib.Path("themes/ha-oblivion.yaml").read_text()
+          if "!include" in text or "!secret" in text:
+              raise SystemExit("theme YAML must not use tags")
+          data = yaml.safe_load(text)
+          assert "Oblivion" in data and "Oblivion Lite" in data
+          assert "modes" in data["Oblivion"] and "modes" in data["Oblivion Lite"]
+          print("theme ok")
+          PY
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hacs/action@main
+        with:
+          category: theme
+          ignore: brands topics

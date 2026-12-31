@@ -1,0 +1,44 @@
+name: Sync theme from ha-oblivion
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download generated theme YAML
+        id: diff
+        run: |
+          curl -fsSL -o /tmp/ha-oblivion.yaml \
+            https://raw.githubusercontent.com/lyte/ha-oblivion/main/themes/ha-oblivion.yaml
+          mkdir -p themes
+          if cmp -s /tmp/ha-oblivion.yaml themes/ha-oblivion.yaml; then
+            echo "Theme YAML already matches lyte/ha-oblivion"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            cp /tmp/ha-oblivion.yaml themes/ha-oblivion.yaml
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Open sync pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "futuristicvlad"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="sync/theme-from-ha-oblivion"
+          git checkout -B "$branch"
+          git add themes/ha-oblivion.yaml
+          git commit -m "Sync theme YAML from lyte/ha-oblivion"
+          git push -u origin "$branch" --force
+          gh pr list --head "$branch" --json number --jq '.[0].number' | grep -q . \
+            || gh pr create --title "Sync theme YAML from lyte/ha-oblivion" \
+              --body "Updates themes/ha-oblivion.yaml from the generated file in lyte/ha-oblivion. Author: futuristicvlad."
